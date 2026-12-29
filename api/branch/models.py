@@ -11,7 +11,7 @@ from datetime import date
 
 class Branch(models.Model):
     business_name = models.CharField(max_length=150)
-    email = models.EmailField(unique = True)
+    email = models.EmailField(unique=True)
     pswwd = models.CharField(max_length=128)
     address = models.CharField(max_length=250)
     phone_1 = models.CharField(max_length=15)
@@ -19,11 +19,26 @@ class Branch(models.Model):
     block = models.BooleanField(default=False)
     company = models.ForeignKey(Company, on_delete=models.CASCADE)
     opening_balance = models.DecimalField(max_digits=10, decimal_places=2, default=0.00)
-    limited_inventory = models.IntegerField(default = 15, null = True, blank = True)
-    account_active = models.BooleanField(default = False)
-    municipality = models.ForeignKey(Municipality, on_delete = models.CASCADE, null = True, blank = True)
+    limited_inventory = models.IntegerField(default=15, null=True, blank=True)
+    account_active = models.BooleanField(default=False)
+    municipality = models.ForeignKey(
+        Municipality, on_delete=models.CASCADE, null=True, blank=True
+    )
     discount = models.BooleanField(default=False)
     print_close_box = models.BooleanField(default=False)
+    total_spots = models.PositiveIntegerField(default=0)
+    car_spots = models.PositiveIntegerField(default=0)
+    motorcycle_spots = models.PositiveIntegerField(default=0)
+
+    @property
+    def occupied_spots(self) -> int:
+        from parkingsession.models import ParkingSessionStatus
+
+        return self.parking_sessions.filter(status=ParkingSessionStatus.OPEN).count()
+
+    @property
+    def available_spots(self) -> int:
+        return max(self.total_spots - self.occupied_spots, 0)
 
     @classmethod
     def create_or_update_branch(cls, data):
@@ -47,6 +62,9 @@ class Branch(models.Model):
                 "limited_inventory": payload.get("limited_inventory", 15),
                 "email": payload["email_branch"],
                 "municipality_id": payload.get("municipality", 1),
+                "total_spots": payload.get("total_spots", 0),
+                "car_spots": payload.get("car_spots", 0),
+                "motorcycle_spots": payload.get("motorcycle_spots", 0),
             }
 
             branch = None
@@ -147,7 +165,7 @@ class Branch(models.Model):
 
         return {"result": result, "message": message, "pk_branch": pk_branch}
 
-
+    
 class Resolution(models.Model):
     type_document = models.ForeignKey(Type_Document, on_delete = models.CASCADE)
     prefix = models.CharField(max_length=7)

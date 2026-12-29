@@ -45,6 +45,8 @@ INSTALLED_APPS = [
     'employee',
     'customer',
     'supplier',
+    'parkingsession',
+    'vehicle',
 ]
 
 MIDDLEWARE = [
