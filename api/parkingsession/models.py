@@ -8,6 +8,108 @@ from django.utils import timezone
 from vehicle.models import VehicleType
 
 
+class BillingMode(models.TextChoices):
+    HOURLY = "hourly", "Por hora"
+    FRACTION = "fraction", "Por fracción de hora"
+    FIXED_DAY = "fixed_day", "Tarifa fija / día / pernocta"
+
+
+class ParkingRate(models.Model):
+    branch = models.ForeignKey(
+        "branch.Branch",
+        on_delete=models.CASCADE,
+        related_name="parking_rates",
+    )
+    vehicle_type = models.CharField(
+        max_length=20,
+        choices=VehicleType.choices,
+        default=VehicleType.CAR,
+    )
+    name = models.CharField(
+        max_length=80,
+        blank=True,
+        help_text="Ej: Carrito empanadas, Moto estándar, Camioneta doble cabina",
+    )
+    billing_mode = models.CharField(
+        max_length=20,
+        choices=BillingMode.choices,
+        default=BillingMode.HOURLY,
+    )
+    rate_amount = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        help_text="Valor por hora, por fracción o tarifa fija según billing_mode.",
+    )
+    fraction_minutes = models.PositiveIntegerField(
+        default=15,
+        help_text="Solo aplica si billing_mode es 'fraction' (ej: 15 o 30 min).",
+    )
+    grace_minutes = models.PositiveIntegerField(
+        default=10,
+        help_text="Minutos de tolerancia sin cobro.",
+    )
+    round_to = models.PositiveIntegerField(
+        default=0,
+        help_text="Redondeo comercial en pesos (ej: 100 o 50). 0 = sin redondeo.",
+    )
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "parking_rate"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["branch", "vehicle_type"],
+                name="unique_rate_per_branch_vehicle_type",
+            )
+        ]
+
+    def __str__(self):
+        label = self.name or self.get_vehicle_type_display()
+        return (
+            f"{self.branch_id} - {label}: ${self.rate_amount} "
+            f"({self.get_billing_mode_display()})"
+        )
+
+    @staticmethod
+    def _quantize_money(amount: Decimal) -> Decimal:
+        return amount.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+    def _round_commercial(self, amount: Decimal) -> Decimal:
+        amount = self._quantize_money(amount)
+        if amount <= Decimal("0.00") or not self.round_to:
+            return amount
+        step = Decimal(self.round_to)
+        units = (amount / step).to_integral_value(rounding=ROUND_HALF_UP)
+        return self._quantize_money(units * step)
+
+    def calculate_amount_from_seconds(self, seconds: int) -> Decimal:
+        """Calcula el valor a cobrar según segundos reales y modo de cobro."""
+        grace_seconds = max(self.grace_minutes, 0) * 60
+        if seconds <= grace_seconds:
+            return Decimal("0.00")
+
+        if self.billing_mode == BillingMode.FIXED_DAY:
+            return self._round_commercial(self.rate_amount)
+
+        if self.billing_mode == BillingMode.FRACTION:
+            step_seconds = max(self.fraction_minutes, 1) * 60
+            units = math.ceil(seconds / step_seconds)
+            return self._round_commercial(Decimal(units) * self.rate_amount)
+
+        rate_per_second = self.rate_amount / Decimal("3600")
+        return self._round_commercial(Decimal(seconds) * rate_per_second)
+
+    @classmethod
+    def get_active_rate(cls, branch, vehicle_type: str):
+        return cls.objects.filter(
+            branch=branch,
+            vehicle_type=vehicle_type,
+            is_active=True,
+        ).first()
+
+
 class ParkingSessionStatus(models.TextChoices):
     OPEN = "open", "Abierto"
     GRACE_EXIT = "grace_exit", "Salida en periodo de gracia"
@@ -114,14 +216,15 @@ class ParkingSession(models.Model):
         super().save(*args, **kwargs)
 
     @property
-    def duration_minutes(self) -> int:
+    def duration_seconds(self) -> int:
         end = self.exit_at or timezone.now()
         delta = end - self.entry_at
-        return max(int(delta.total_seconds() // 60), 0)
+        return max(int(delta.total_seconds()), 0)
 
-    # =========================================================
-    # ENTRADA TEMPORAL (CHECK-IN)
-    # =========================================================
+    @property
+    def duration_minutes(self) -> int:
+        return self.duration_seconds // 60
+
     @classmethod
     def check_in_temporary(
         cls,
@@ -194,41 +297,33 @@ class ParkingSession(models.Model):
             "session": session,
         }
 
-    # =========================================================
-    # SALIDA TEMPORAL (CHECK-OUT)
-    # =========================================================
     @classmethod
     def check_out_temporary(
         cls,
-        ticket_code=None,
-        branch=None,
-        plate=None,
+        ticket_code,
         employee=None,
-        grace_minutes=15,
-        rate_per_hour=Decimal("3000.00"),
         amount_paid=None,
+        fallback_grace_minutes=15,
+        fallback_rate_per_hour=Decimal("3000.00"),
     ):
-        with transaction.atomic():
-            qs = cls.objects.select_for_update().filter(
-                session_type=ParkingSessionType.TEMPORARY,
-                status=ParkingSessionStatus.OPEN,
-            )
+        clean_ticket = (ticket_code or "").strip().upper()
+        if not clean_ticket:
+            return {
+                "result": False,
+                "message": "Debe enviar ticket_code.",
+                "session": None,
+            }
 
-            if ticket_code:
-                session = qs.filter(ticket_code=ticket_code).first()
-            elif branch and plate:
-                clean_plate = cls.normalize_plate(plate)
-                session = (
-                    qs.filter(branch=branch, plate=clean_plate)
-                    .order_by("-entry_at")
-                    .first()
+        with transaction.atomic():
+            session = (
+                cls.objects.select_for_update()
+                .filter(
+                    ticket_code=clean_ticket,
+                    session_type=ParkingSessionType.TEMPORARY,
+                    status=ParkingSessionStatus.OPEN,
                 )
-            else:
-                return {
-                    "result": False,
-                    "message": "Debe enviar ticket_code o (branch y plate).",
-                    "session": None,
-                }
+                .first()
+            )
 
             if not session:
                 return {
@@ -239,15 +334,32 @@ class ParkingSession(models.Model):
 
             session.exit_at = timezone.now()
             session.employee_exit = employee
-            minutes = session.duration_minutes
 
-            if minutes <= grace_minutes:
+            seconds = session.duration_seconds
+            minutes = seconds // 60
+
+            rate_obj = ParkingRate.get_active_rate(
+                session.branch, session.vehicle_type
+            )
+
+            if rate_obj:
+                grace_seconds = max(rate_obj.grace_minutes, 0) * 60
+                due = rate_obj.calculate_amount_from_seconds(seconds)
+            else:
+                grace_seconds = max(fallback_grace_minutes, 0) * 60
+                if seconds <= grace_seconds:
+                    due = Decimal("0.00")
+                else:
+                    rate_per_second = Decimal(str(fallback_rate_per_hour)) / Decimal(
+                        "3600"
+                    )
+                    due = cls._quantize_money(Decimal(seconds) * rate_per_second)
+
+            if seconds <= grace_seconds:
                 session.amount_due = Decimal("0.00")
                 session.amount_paid = Decimal("0.00")
                 session.status = ParkingSessionStatus.GRACE_EXIT
             else:
-                hours = math.ceil(minutes / 60)
-                due = cls._quantize_money(Decimal(hours) * Decimal(str(rate_per_hour)))
                 paid = (
                     Decimal("0.00")
                     if amount_paid is None
@@ -276,7 +388,99 @@ class ParkingSession(models.Model):
             "result": True,
             "message": "Salida temporal registrada correctamente",
             "session": session,
+            "seconds": seconds,
             "minutes": minutes,
             "amount_due": session.amount_due,
             "amount_paid": session.amount_paid,
+        }
+
+    @classmethod
+    def pay_session(
+        cls,
+        ticket_code,
+        amount_paid,
+        employee=None,
+    ):
+        clean_ticket = (ticket_code or "").strip().upper()
+        if not clean_ticket:
+            return {
+                "result": False,
+                "message": "Debe enviar ticket_code.",
+                "session": None,
+            }
+
+        try:
+            paid = cls._quantize_money(Decimal(str(amount_paid)))
+        except Exception:
+            return {
+                "result": False,
+                "message": "El valor de amount_paid no es válido.",
+                "session": None,
+            }
+
+        if paid <= Decimal("0.00"):
+            return {
+                "result": False,
+                "message": "El monto pagado debe ser mayor a 0.",
+                "session": None,
+            }
+
+        with transaction.atomic():
+            session = (
+                cls.objects.select_for_update()
+                .filter(ticket_code=clean_ticket)
+                .first()
+            )
+
+            if not session:
+                return {
+                    "result": False,
+                    "message": "No se encontró el ticket.",
+                    "session": None,
+                }
+
+            if session.status != ParkingSessionStatus.PENDING_PAYMENT:
+                return {
+                    "result": False,
+                    "message": (
+                        f"El ticket no está pendiente de pago "
+                        f"(estado actual: {session.get_status_display()})."
+                    ),
+                    "session": session,
+                }
+
+            total_paid = cls._quantize_money(session.amount_paid + paid)
+            session.amount_paid = total_paid
+            if employee is not None:
+                session.employee_exit = employee
+
+            if total_paid >= session.amount_due:
+                session.status = ParkingSessionStatus.PAID
+                change = cls._quantize_money(total_paid - session.amount_due)
+                pending = Decimal("0.00")
+            else:
+                change = Decimal("0.00")
+                pending = cls._quantize_money(session.amount_due - total_paid)
+
+            session.save(
+                update_fields=[
+                    "amount_paid",
+                    "employee_exit",
+                    "status",
+                    "updated_at",
+                ]
+            )
+
+        return {
+            "result": True,
+            "message": (
+                "Pago registrado y ticket liquidado."
+                if session.status == ParkingSessionStatus.PAID
+                else "Abono registrado, aún queda saldo pendiente."
+            ),
+            "session": session,
+            "amount_due": session.amount_due,
+            "amount_paid": session.amount_paid,
+            "pending_amount": pending,
+            "change": change,
         }

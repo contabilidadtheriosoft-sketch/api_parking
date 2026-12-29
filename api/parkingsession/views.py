@@ -8,11 +8,7 @@ from django.views.decorators.http import require_GET, require_POST
 
 from branch.models import Branch
 from employee.models import Employee
-from parkingsession.models import (
-    ParkingSession,
-    ParkingSessionStatus,
-    ParkingSessionType,
-)
+from parkingsession.models import ParkingSession, ParkingSessionStatus
 from vehicle.models import VehicleType
 
 
@@ -36,6 +32,7 @@ def _serialize_session(session: ParkingSession) -> dict:
         "status_label": session.get_status_display(),
         "entry_at": session.entry_at.isoformat() if session.entry_at else None,
         "exit_at": session.exit_at.isoformat() if session.exit_at else None,
+        "duration_seconds": session.duration_seconds,
         "duration_minutes": session.duration_minutes,
         "employee_entry_id": session.employee_entry_id,
         "employee_exit_id": session.employee_exit_id,
@@ -47,7 +44,13 @@ def _serialize_session(session: ParkingSession) -> dict:
 
 @require_GET
 def occupancy_summary(request, branch_id: int):
-    branch = get_object_or_404(Branch, pk=branch_id)
+    branch = Branch.objects.filter(pk=branch_id).first()
+    if not branch:
+        return JsonResponse(
+            {"result": False, "message": f"No existe la sucursal con id={branch_id}."},
+            status=404,
+        )
+
     open_sessions = ParkingSession.objects.filter(
         branch=branch,
         status=ParkingSessionStatus.OPEN,
@@ -128,7 +131,13 @@ def check_in_temporary_view(request):
             status=400,
         )
 
-    branch = get_object_or_404(Branch, pk=branch_id)
+    branch = Branch.objects.filter(pk=branch_id).first()
+    if not branch:
+        return JsonResponse(
+            {"result": False, "message": f"No existe la sucursal con id={branch_id}."},
+            status=404,
+        )
+
     employee = (
         get_object_or_404(Employee, pk=employee_id) if employee_id is not None else None
     )
@@ -160,42 +169,81 @@ def check_out_temporary_view(request):
         )
 
     ticket_code = data.get("ticket_code")
-    branch_id = data.get("branch_id")
-    plate = data.get("plate")
-    employee_id = data.get("employee_id")
+    if not ticket_code:
+        return JsonResponse(
+            {"result": False, "message": "ticket_code es obligatorio."},
+            status=400,
+        )
 
-    branch = get_object_or_404(Branch, pk=branch_id) if branch_id is not None else None
+    employee_id = data.get("employee_id")
     employee = (
         get_object_or_404(Employee, pk=employee_id) if employee_id is not None else None
     )
 
-    kwargs = {
-        "ticket_code": ticket_code,
-        "branch": branch,
-        "plate": plate,
-        "employee": employee,
-    }
+    amount_paid = None
+    if "amount_paid" in data and data["amount_paid"] is not None:
+        try:
+            amount_paid = Decimal(str(data["amount_paid"]))
+        except (ValueError, TypeError, InvalidOperation):
+            return JsonResponse(
+                {"result": False, "message": "amount_paid inválido."},
+                status=400,
+            )
 
-    try:
-        if "grace_minutes" in data and data["grace_minutes"] is not None:
-            kwargs["grace_minutes"] = int(data["grace_minutes"])
-        if "rate_per_hour" in data and data["rate_per_hour"] is not None:
-            kwargs["rate_per_hour"] = Decimal(str(data["rate_per_hour"]))
-        if "amount_paid" in data and data["amount_paid"] is not None:
-            kwargs["amount_paid"] = Decimal(str(data["amount_paid"]))
-    except (ValueError, TypeError, InvalidOperation):
-        return JsonResponse(
-            {
-                "result": False,
-                "message": "Parámetros numéricos inválidos (grace_minutes, rate_per_hour, amount_paid).",
-            },
-            status=400,
-        )
-
-    res = ParkingSession.check_out_temporary(**kwargs)
+    res = ParkingSession.check_out_temporary(
+        ticket_code=ticket_code,
+        employee=employee,
+        amount_paid=amount_paid,
+    )
 
     status_code = 200 if res.get("result") else 404
     payload = dict(res)
     session = payload.pop("session", None)
     payload["session"] = _serialize_session(session) if session else None
+    payload["amount_due"] = str(payload["amount_due"]) if "amount_due" in payload else None
+    payload["amount_paid"] = str(payload["amount_paid"]) if "amount_paid" in payload else None
     return JsonResponse(payload, status=status_code)
+
+@csrf_exempt
+@require_POST
+def pay_session_view(request):
+    try:
+        data = _parse_json_body(request)
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        return JsonResponse(
+            {"result": False, "message": "JSON inválido en el cuerpo de la petición."},
+            status=400,
+        )
+
+    ticket_code = data.get("ticket_code")
+    amount_paid = data.get("amount_paid")
+    employee_id = data.get("employee_id")
+
+    if not ticket_code or amount_paid is None:
+        return JsonResponse(
+            {"result": False, "message": "ticket_code y amount_paid son obligatorios."},
+            status=400,
+        )
+
+    employee = (
+        get_object_or_404(Employee, pk=employee_id) if employee_id is not None else None
+    )
+
+    res = ParkingSession.pay_session(
+        ticket_code=ticket_code,
+        amount_paid=amount_paid,
+        employee=employee,
+    )
+
+    status_code = 200 if res.get("result") else 400
+    payload = dict(res)
+    session = payload.pop("session", None)
+    payload["session"] = _serialize_session(session) if session else None
+
+    for key in ("amount_due", "amount_paid", "pending_amount", "change"):
+        if key in payload and payload[key] is not None:
+            payload[key] = str(payload[key])
+
+    return JsonResponse(payload, status=status_code)
+
+

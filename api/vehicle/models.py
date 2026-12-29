@@ -2,11 +2,14 @@ from django.db import models
 
 
 class VehicleType(models.TextChoices):
-    CAR = "car", "Automóvil"
-    MOTORCYCLE = "motorcycle", "Motocicleta"
-    HEAVY = "heavy", "Pesado"
+    CAR = "car", "Carro / Automóvil"
+    MOTORCYCLE = "motorcycle", "Moto"
+    SUV = "suv", "Camioneta"
     BICYCLE = "bicycle", "Bicicleta"
-    EV = "ev", "Eléctrico"
+    CART = "cart", "Carrito / Carretilla / Ambulante"
+    TRICYCLE = "tricycle", "Triciclo / Bicitaxi / Zorra"
+    TRUCK = "truck", "Camión / Turbo"
+    OTHER = "other", "Otro (perol, caja, etc.)"
 
 
 class Vehicle(models.Model):
