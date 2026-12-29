@@ -1,0 +1,41 @@
+{
+	"table": "type_liabilities",
+	"rows":
+	[
+		{
+			"id": 7,
+			"name": "Gran contribuyente",
+			"code": "O-13",
+			"created_at": "2022-03-04 20:07:39",
+			"updated_at": "2022-03-04 20:07:39"
+		},
+		{
+			"id": 9,
+			"name": "Autorretenedor",
+			"code": "O-15",
+			"created_at": "2022-03-04 20:07:39",
+			"updated_at": "2022-03-04 20:07:39"
+		},
+		{
+			"id": 14,
+			"name": "Agente de retención en el impuesto sobre las ventas",
+			"code": "O-23",
+			"created_at": "2022-03-04 20:07:39",
+			"updated_at": "2022-03-04 20:07:39"
+		},
+		{
+			"id": 112,
+			"name": "Régimen Simple de Tributación – SIMPLE",
+			"code": "O-47",
+			"created_at": "2022-03-04 20:07:39",
+			"updated_at": "2022-03-04 20:07:39"
+		},
+		{
+			"id": 117,
+			"name": "No responsable",
+			"code": "R-99-PN",
+			"created_at": "2022-03-04 20:07:39",
+			"updated_at": "2022-03-04 20:07:39"
+		}
+	]
+}

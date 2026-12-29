@@ -1,0 +1,83 @@
+{
+	"table": "sub_type_workers",
+	"rows":
+	[
+		{
+			"id": 1,
+			"name": "No Aplica",
+			"code": "00",
+			"created_at": "2025-02-05 14:40:02",
+			"updated_at": "2025-02-05 14:40:02"
+		},
+		{
+			"id": 2,
+			"name": "Dependiente pensionado por vejez activo",
+			"code": "01",
+			"created_at": "2025-02-05 14:40:02",
+			"updated_at": "2025-02-05 14:40:02"
+		},
+		{
+			"id": 3,
+			"name": "Independiente pensionado por vejez activo",
+			"code": "02",
+			"created_at": "2025-02-05 14:40:02",
+			"updated_at": "2025-02-05 14:40:02"
+		},
+		{
+			"id": 4,
+			"name": "Cotizante no obligado a cotizar a pensión por edad",
+			"code": "03",
+			"created_at": "2025-02-05 14:40:02",
+			"updated_at": "2025-02-05 14:40:02"
+		},
+		{
+			"id": 5,
+			"name": "Cotizante con requisitos cumplidos para pensión",
+			"code": "04",
+			"created_at": "2025-02-05 14:40:02",
+			"updated_at": "2025-02-05 14:40:02"
+		},
+		{
+			"id": 6,
+			"name": "Cotizante a quien se le ha reconocido indemnización sustitutiva o devolución de saldos",
+			"code": "12",
+			"created_at": "2025-02-05 14:40:02",
+			"updated_at": "2025-02-05 14:40:02"
+		},
+		{
+			"id": 7,
+			"name": "Cotizante perteneciente a un régimen de exceptuado de pensiones a entidades autorizadas para recibir aportes exclusivamente de un grupo de sus propios trabajadores",
+			"code": "16",
+			"created_at": "2025-02-05 14:40:02",
+			"updated_at": "2025-02-05 14:40:02"
+		},
+		{
+			"id": 8,
+			"name": "Cotizante pensionado con mesada superior a 25 smlmv",
+			"code": "18",
+			"created_at": "2025-02-05 14:40:02",
+			"updated_at": "2025-02-05 14:40:02"
+		},
+		{
+			"id": 9,
+			"name": "Residente en el exterior afiliado voluntario al sistema general de pensiones y/o afiliado",
+			"code": "19",
+			"created_at": "2025-02-05 14:40:02",
+			"updated_at": "2025-02-05 14:40:02"
+		},
+		{
+			"id": 10,
+			"name": "Conductores del servicio público de transporte terrestre automotor individual de pasajeros en vehículos taxi decreto 1047 de 2014",
+			"code": "20",
+			"created_at": "2025-02-05 14:40:02",
+			"updated_at": "2025-02-05 14:40:02"
+		},
+		{
+			"id": 11,
+			"name": "Conductores servicio taxi no aporte pensión dec. 1047",
+			"code": "21",
+			"created_at": "2025-02-05 14:40:02",
+			"updated_at": "2025-02-05 14:40:02"
+		}
+	]
+}

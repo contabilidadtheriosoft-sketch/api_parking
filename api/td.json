@@ -1,0 +1,240 @@
+{
+	"table": "type_documents",
+	"rows":
+	[
+		{
+			"id": 1,
+			"name": "Factura de Venta Nacional",
+			"code": "01",
+			"cufe_algorithm": "CUFE-SHA384",
+			"prefix": "fv",
+			"created_at": "2022-03-04 20:07:40",
+			"updated_at": "2022-03-04 20:07:40"
+		},
+		{
+			"id": 2,
+			"name": "Factura de Exportación",
+			"code": "02",
+			"cufe_algorithm": "CUFE-SHA384",
+			"prefix": "fv",
+			"created_at": "2022-03-04 20:07:40",
+			"updated_at": "2022-03-04 20:07:40"
+		},
+		{
+			"id": 3,
+			"name": "Factura de Contingencia",
+			"code": "03",
+			"cufe_algorithm": "CUDE-SHA384",
+			"prefix": "fv",
+			"created_at": "2022-03-04 20:07:40",
+			"updated_at": "2022-03-04 20:07:40"
+		},
+		{
+			"id": 4,
+			"name": "Nota Crédito",
+			"code": "91",
+			"cufe_algorithm": "CUDE-SHA384",
+			"prefix": "nc",
+			"created_at": "2022-03-04 20:07:40",
+			"updated_at": "2022-03-04 20:07:40"
+		},
+		{
+			"id": 5,
+			"name": "Nota Débito",
+			"code": "92",
+			"cufe_algorithm": "CUDE-SHA384",
+			"prefix": "nd",
+			"created_at": "2022-03-04 20:07:40",
+			"updated_at": "2022-03-04 20:07:40"
+		},
+		{
+			"id": 6,
+			"name": "ZIP",
+			"code": "",
+			"cufe_algorithm": "",
+			"prefix": "z",
+			"created_at": "2022-03-04 20:07:40",
+			"updated_at": "2022-03-04 20:07:40"
+		},
+		{
+			"id": 7,
+			"name": "AttachedDocument",
+			"code": "89",
+			"cufe_algorithm": "",
+			"prefix": "at",
+			"created_at": "2022-03-04 20:07:40",
+			"updated_at": "2022-03-04 20:07:40"
+		},
+		{
+			"id": 8,
+			"name": "ApplicationResponse",
+			"code": "88",
+			"cufe_algorithm": "CUDE-SHA384",
+			"prefix": "ar",
+			"created_at": "2022-03-04 20:07:40",
+			"updated_at": "2022-03-04 20:07:40"
+		},
+		{
+			"id": 9,
+			"name": "Nomina Individual",
+			"code": "1",
+			"cufe_algorithm": "CUNE-SHA384",
+			"prefix": "ni",
+			"created_at": "2022-03-04 20:07:40",
+			"updated_at": "2022-03-04 20:07:40"
+		},
+		{
+			"id": 10,
+			"name": "Nomina Individual de Ajuste",
+			"code": "2",
+			"cufe_algorithm": "CUNE-SHA384",
+			"prefix": "na",
+			"created_at": "2022-03-04 20:07:40",
+			"updated_at": "2022-03-04 20:07:40"
+		},
+		{
+			"id": 11,
+			"name": "Documento Soporte Electrónico",
+			"code": "05",
+			"cufe_algorithm": "CUDS-SHA384",
+			"prefix": "dse",
+			"created_at": "2022-03-04 20:07:20",
+			"updated_at": "2022-12-27 21:48:38"
+		},
+		{
+			"id": 12,
+			"name": "Factura electrónica de Venta - tipo 04",
+			"code": "04",
+			"cufe_algorithm": "CUFE-SHA384",
+			"prefix": "fv",
+			"created_at": "2022-03-04 20:07:26",
+			"updated_at": "2022-03-04 20:07:26"
+		},
+		{
+			"id": 13,
+			"name": "Nota de Ajuste al Documento Soporte Electrónico",
+			"code": "95",
+			"cufe_algorithm": "CUDS-SHA384",
+			"prefix": "nds",
+			"created_at": "2022-12-27 21:48:39",
+			"updated_at": "2022-12-27 21:48:39"
+		},
+		{
+			"id": 14,
+			"name": "Eventos (ApplicationResponse)",
+			"code": "96",
+			"cufe_algorithm": null,
+			"prefix": null,
+			"created_at": "2024-05-02 16:33:57",
+			"updated_at": "2024-05-02 16:33:57"
+		},
+		{
+			"id": 15,
+			"name": "Documento equivalente electrónico del tiquete de máquina registradora con sistema P.O.S.",
+			"code": "20",
+			"cufe_algorithm": "CUDE-SHA384",
+			"prefix": "pos",
+			"created_at": "2024-05-02 16:33:58",
+			"updated_at": "2024-05-02 16:33:58"
+		},
+		{
+			"id": 16,
+			"name": "Boleta de ingreso a cine",
+			"code": "25",
+			"cufe_algorithm": "CUDE-SHA384",
+			"prefix": "cin",
+			"created_at": "2024-05-02 16:33:58",
+			"updated_at": "2024-05-02 16:33:58"
+		},
+		{
+			"id": 17,
+			"name": "Boleta de ingreso a espectáculos públicos",
+			"code": "27",
+			"cufe_algorithm": "CUDE-SHA384",
+			"prefix": "esp",
+			"created_at": "2024-05-02 16:33:58",
+			"updated_at": "2024-05-02 16:33:58"
+		},
+		{
+			"id": 18,
+			"name": "Documento en juegos localizados y no localizados - relación diaria de control de ventas",
+			"code": "30",
+			"cufe_algorithm": "CUDE-SHA384",
+			"prefix": "jue",
+			"created_at": "2024-05-02 16:33:58",
+			"updated_at": "2024-05-02 16:33:58"
+		},
+		{
+			"id": 19,
+			"name": "Tiquete de transporte de pasajeros Terrestre",
+			"code": "35",
+			"cufe_algorithm": "CUDE-SHA384",
+			"prefix": "ttr",
+			"created_at": "2024-05-02 16:33:58",
+			"updated_at": "2024-05-02 16:33:58"
+		},
+		{
+			"id": 20,
+			"name": "Documento expedido para el cobro de peajes",
+			"code": "40",
+			"cufe_algorithm": "CUDE-SHA384",
+			"prefix": "pjs",
+			"created_at": "2024-05-02 16:33:58",
+			"updated_at": "2024-05-02 16:33:58"
+		},
+		{
+			"id": 21,
+			"name": "Extracto Expedido por Sociedades Financieras y Fondos",
+			"code": "45",
+			"cufe_algorithm": "CUDE-SHA384",
+			"prefix": "ext",
+			"created_at": "2024-05-02 16:33:58",
+			"updated_at": "2024-05-02 16:33:58"
+		},
+		{
+			"id": 22,
+			"name": "Tiquete de Billete de Transporte Aéreo de Pasajeros",
+			"code": "50",
+			"cufe_algorithm": "CUDE-SHA384",
+			"prefix": "tae",
+			"created_at": "2024-05-02 16:33:58",
+			"updated_at": "2024-05-02 16:33:58"
+		},
+		{
+			"id": 23,
+			"name": "Documento de Operación de Bolsa de Valores, Agropecuaria y de Otros Comodities",
+			"code": "55",
+			"cufe_algorithm": "CUDE-SHA384",
+			"prefix": "bls",
+			"created_at": "2024-05-02 16:33:58",
+			"updated_at": "2024-05-02 16:33:58"
+		},
+		{
+			"id": 24,
+			"name": "Documento Expedido para los Servicios Públicos y Domiciliarios",
+			"code": "60",
+			"cufe_algorithm": "CUDE-SHA384",
+			"prefix": "srv",
+			"created_at": "2024-05-02 16:33:58",
+			"updated_at": "2024-05-02 16:33:58"
+		},
+		{
+			"id": 25,
+			"name": "Nota de Ajuste de tipo debito al Documento Equivalente",
+			"code": "93",
+			"cufe_algorithm": "CUDE-SHA384",
+			"prefix": "ndq",
+			"created_at": "2024-05-02 16:33:58",
+			"updated_at": "2024-05-02 16:33:58"
+		},
+		{
+			"id": 26,
+			"name": "Nota de Ajuste de tipo crédito al Documento Equivalente",
+			"code": "94",
+			"cufe_algorithm": "CUDE-SHA384",
+			"prefix": "ncq",
+			"created_at": "2024-05-02 16:33:58",
+			"updated_at": "2024-05-02 16:33:58"
+		}
+	]
+}

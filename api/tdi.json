@@ -1,0 +1,90 @@
+{
+	"table": "type_document_identifications",
+	"rows":
+	[
+		{
+			"id": 1,
+			"name": "Registro civil",
+			"code": "11",
+			"created_at": "2022-03-04 20:07:37",
+			"updated_at": "2022-03-04 20:07:37"
+		},
+		{
+			"id": 2,
+			"name": "Tarjeta de identidad",
+			"code": "12",
+			"created_at": "2022-03-04 20:07:37",
+			"updated_at": "2022-03-04 20:07:37"
+		},
+		{
+			"id": 3,
+			"name": "Cédula de ciudadanía",
+			"code": "13",
+			"created_at": "2022-03-04 20:07:37",
+			"updated_at": "2022-03-04 20:07:37"
+		},
+		{
+			"id": 4,
+			"name": "Tarjeta de extranjería",
+			"code": "21",
+			"created_at": "2022-03-04 20:07:37",
+			"updated_at": "2022-03-04 20:07:37"
+		},
+		{
+			"id": 5,
+			"name": "Cédula de extranjería",
+			"code": "22",
+			"created_at": "2022-03-04 20:07:37",
+			"updated_at": "2022-03-04 20:07:37"
+		},
+		{
+			"id": 6,
+			"name": "NIT",
+			"code": "31",
+			"created_at": "2022-03-04 20:07:37",
+			"updated_at": "2022-03-04 20:07:37"
+		},
+		{
+			"id": 7,
+			"name": "Pasaporte",
+			"code": "41",
+			"created_at": "2022-03-04 20:07:37",
+			"updated_at": "2022-03-04 20:07:37"
+		},
+		{
+			"id": 8,
+			"name": "Documento de identificación extranjero",
+			"code": "42",
+			"created_at": "2022-03-04 20:07:37",
+			"updated_at": "2022-03-04 20:07:37"
+		},
+		{
+			"id": 9,
+			"name": "NIT de otro país",
+			"code": "50",
+			"created_at": "2022-03-04 20:07:37",
+			"updated_at": "2022-03-04 20:07:37"
+		},
+		{
+			"id": 10,
+			"name": "NUIP *",
+			"code": "91",
+			"created_at": "2022-03-04 20:07:37",
+			"updated_at": "2022-03-04 20:07:37"
+		},
+		{
+			"id": 11,
+			"name": "PEP (Permiso Especial de Permanencia)",
+			"code": "47",
+			"created_at": "2022-03-04 20:07:30",
+			"updated_at": "2024-05-02 16:33:58"
+		},
+		{
+			"id": 12,
+			"name": "PPT (Permiso Protección Temporal)",
+			"code": "48",
+			"created_at": "2024-05-02 16:33:58",
+			"updated_at": "2024-05-02 16:33:58"
+		}
+	]
+}

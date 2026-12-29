@@ -1,0 +1,118 @@
+{
+	"table": "type_workers",
+	"rows":
+	[
+		{
+			"id": 1,
+			"name": "Dependiente",
+			"code": "01",
+			"created_at": "2025-02-05 14:40:02",
+			"updated_at": "2025-02-05 14:40:02"
+		},
+		{
+			"id": 2,
+			"name": "Servicio domestico",
+			"code": "02",
+			"created_at": "2025-02-05 14:40:02",
+			"updated_at": "2025-02-05 14:40:02"
+		},
+		{
+			"id": 3,
+			"name": "Madre comunitaria",
+			"code": "04",
+			"created_at": "2025-02-05 14:40:02",
+			"updated_at": "2025-02-05 14:40:02"
+		},
+		{
+			"id": 4,
+			"name": "Aprendices del Sena en etapa lectiva",
+			"code": "12",
+			"created_at": "2025-02-05 14:40:02",
+			"updated_at": "2025-02-05 14:40:02"
+		},
+		{
+			"id": 5,
+			"name": "Funcionarios públicos sin tope máximo de ibc",
+			"code": "18",
+			"created_at": "2025-02-05 14:40:02",
+			"updated_at": "2025-02-05 14:40:02"
+		},
+		{
+			"id": 6,
+			"name": "Aprendices del SENA en etapa productiva",
+			"code": "19",
+			"created_at": "2025-02-05 14:40:02",
+			"updated_at": "2025-02-05 14:40:02"
+		},
+		{
+			"id": 7,
+			"name": "Estudiantes de postgrado en salud",
+			"code": "21",
+			"created_at": "2025-02-05 14:40:02",
+			"updated_at": "2025-02-05 14:40:02"
+		},
+		{
+			"id": 8,
+			"name": "Profesor de establecimiento particular",
+			"code": "22",
+			"created_at": "2025-02-05 14:40:02",
+			"updated_at": "2025-02-05 14:40:02"
+		},
+		{
+			"id": 9,
+			"name": "Estudiantes aportes solo riesgos laborales",
+			"code": "23",
+			"created_at": "2025-02-05 14:40:02",
+			"updated_at": "2025-02-05 14:40:02"
+		},
+		{
+			"id": 10,
+			"name": "Dependiente entidades o universidades públicas con régimen especial en salud",
+			"code": "30",
+			"created_at": "2025-02-05 14:40:02",
+			"updated_at": "2025-02-05 14:40:02"
+		},
+		{
+			"id": 11,
+			"name": "Cooperados o pre cooperativas de trabajo asociado",
+			"code": "31",
+			"created_at": "2025-02-05 14:40:02",
+			"updated_at": "2025-02-05 14:40:02"
+		},
+		{
+			"id": 12,
+			"name": "Trabajador dependiente de entidad beneficiaria del sistema general de participaciones - aportes patronales",
+			"code": "47",
+			"created_at": "2025-02-05 14:40:02",
+			"updated_at": "2025-02-05 14:40:02"
+		},
+		{
+			"id": 13,
+			"name": "Trabajador de tiempo parcial",
+			"code": "51",
+			"created_at": "2025-02-05 14:40:02",
+			"updated_at": "2025-02-05 14:40:02"
+		},
+		{
+			"id": 14,
+			"name": "Pre pensionado de entidad en liquidación.",
+			"code": "54",
+			"created_at": "2025-02-05 14:40:02",
+			"updated_at": "2025-02-05 14:40:02"
+		},
+		{
+			"id": 15,
+			"name": "Pre pensionado con aporte voluntario a salud",
+			"code": "56",
+			"created_at": "2025-02-05 14:40:02",
+			"updated_at": "2025-02-05 14:40:02"
+		},
+		{
+			"id": 16,
+			"name": "Estudiantes de prácticas laborales en el sector público",
+			"code": "58",
+			"created_at": "2025-02-05 14:40:02",
+			"updated_at": "2025-02-05 14:40:02"
+		}
+	]
+}
