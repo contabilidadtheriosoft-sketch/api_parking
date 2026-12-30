@@ -98,6 +98,13 @@ class Employee(models.Model):
     last_login_ip = models.GenericIPAddressField(null=True, blank=True)
     last_login_at = models.DateTimeField(null=True, blank=True)
 
+    @staticmethod
+    def norm_str(value):
+        if value is None:
+            return None
+        val = str(value).strip().lower()
+        return val or None
+
     @classmethod
     def get_employee(cls, data):
         result = False
@@ -139,7 +146,11 @@ class Employee(models.Model):
 
     @classmethod
     def create_or_update_employee(cls, data):
+        from django.db.models import Q
+        from django.forms.models import model_to_dict
+        from django.utils import timezone
         from branch.models import Branch, License
+
         result = False
         message = None
         employee_id = None
@@ -148,71 +159,73 @@ class Employee(models.Model):
             print("\n=== Datos recibidos ===")
             print(data)
 
-            branch_id = data.get('branch_id')
-            branch_target = data.get('branch_change') or branch_id
+            branch_id = data.get("branch_id")
+            branch_target = data.get("branch_change") or branch_id
 
             license = License.objects.get(branch_id=branch_id)
 
-            employee_id_value = int(data.get('employee_id')) if data.get('employee_id') else None
-            print("Employee ID recibido:", employee_id_value, type(employee_id_value))
+            actor_id = data.get("employee_action") or data.get("employee_id")
+            actor_id_value = int(actor_id) if actor_id else None
+            print("Actor (employee_id / employee_action):", actor_id_value)
 
-            # 🔥 VALIDAR DUPLICADOS (email o identificación)
-            existing = cls.objects.filter(
-                Q(email=data.get('email')) |
-                Q(identification_number=data.get('identification_number'))
-            )
-
-            if employee_id_value:
-                existing = existing.exclude(id=employee_id_value)
-
-            if existing.exists():
-                raise Exception("Ya existe un empleado con este correo electrónico o identificación")
+            email = data.get("email")
+            identification_number = data.get("identification_number")
+            username = str(data.get("user", "")).lower()
 
             # 🔥 VALIDAR SUCURSAL
             if not Branch.objects.filter(id=branch_target).exists():
                 raise Exception(f"La sucursal con ID {branch_target} no existe")
 
             # 🔥 OBTENER RELACIONES
-            type_worker = Type_Worker.objects.get(pk=data.get('type_worker_id', 1))
-            sub_type_worker = Sub_Type_Worker.objects.get(pk=data.get('sub_type_worker_id', 1))
+            type_worker = Type_Worker.objects.get(pk=data.get("type_worker_id", 1))
+            sub_type_worker = Sub_Type_Worker.objects.get(pk=data.get("sub_type_worker_id", 1))
             doc_type = Type_Document_Identification.objects.get(
-                pk=data.get('payroll_type_document_identification_id', 1)
+                pk=data.get("payroll_type_document_identification_id", 1)
             )
-            municipality = Municipality.objects.get(pk=data.get('municipality_id'))
-            type_contract = Type_Contract.objects.get(pk=data.get('type_contract_id'))
-            role = Role.objects.get(pk=data.get('role'))
+            municipality = Municipality.objects.get(pk=data.get("municipality_id"))
+            type_contract = Type_Contract.objects.get(pk=data.get("type_contract_id"))
+            role = Role.objects.get(pk=data.get("role"))
+
+            # 🔥 BUSCAR EMPLEADO OBJETIVO SIN ROMPER POR MÚLTIPLES FILAS
+            match_filter = Q(identification_number=identification_number)
+            if email:
+                match_filter |= Q(email=email)
+            if username:
+                match_filter |= Q(user=username)
+
+            matches = cls.objects.filter(match_filter).order_by("id")
+            employee = matches.first()
+            print("Coincidencias encontradas:", matches.count(), "-> usando:", employee)
 
             # =========================================================
             # 🔥 UPDATE
             # =========================================================
-            if employee_id_value:
-                employee = cls.objects.get(id=employee_id_value)
-
-                employee.identification_number = data.get('identification_number')
+            if employee:
+                employee.identification_number = identification_number
                 employee.branch_id = branch_target
                 employee.type_worker = type_worker
                 employee.sub_type_worker = sub_type_worker
                 employee.payroll_type_document_identification = doc_type
                 employee.municipality = municipality
                 employee.type_contract = type_contract
-                employee.high_risk_pension = data.get('high_risk_pension', False)
-                employee.surname = data.get('surname')
-                employee.second_surname = data.get('second_surname')
-                employee.first_name = data.get('first_name')
-                employee.middle_name = data.get('middle_name')
-                employee.address = data.get('address')
-                employee.email = data.get('email')
-                employee.phone = data.get('phone')
-                employee.user = str(data.get('user', '')).lower()
-                employee.psswd = data.get('psswd')
-                employee.integral_salarary = data.get('integral_salarary', False)
-                employee.salary = data.get('salary')
+                employee.high_risk_pension = data.get("high_risk_pension", False)
+                employee.surname = data.get("surname")
+                employee.second_surname = data.get("second_surname")
+                employee.first_name = data.get("first_name")
+                employee.middle_name = data.get("middle_name")
+                employee.address = data.get("address")
+                employee.email = email
+                employee.phone = data.get("phone")
+                employee.user = username
+                employee.psswd = data.get("psswd")
+                employee.integral_salarary = data.get("integral_salarary", False)
+                employee.salary = data.get("salary")
                 employee.role = role
                 employee.active = True
-                employee.admision_date = data.get('admision_date')
+                if data.get("admision_date"):
+                    employee.admision_date = data.get("admision_date")
 
                 employee.save()
-
                 created = False
 
             # =========================================================
@@ -223,28 +236,28 @@ class Employee(models.Model):
                     raise Exception("No hay más usuarios disponibles en la licencia")
 
                 employee = cls.objects.create(
-                    identification_number=data.get('identification_number'),
+                    identification_number=identification_number,
                     branch_id=branch_target,
                     type_worker=type_worker,
                     sub_type_worker=sub_type_worker,
                     payroll_type_document_identification=doc_type,
                     municipality=municipality,
                     type_contract=type_contract,
-                    high_risk_pension=data.get('high_risk_pension', False),
-                    surname=data.get('surname'),
-                    second_surname=data.get('second_surname'),
-                    first_name=data.get('first_name'),
-                    middle_name=data.get('middle_name'),
-                    address=data.get('address'),
-                    email=data.get('email'),
-                    phone=data.get('phone'),
-                    user=str(data.get('user', '')).lower(),
-                    psswd=data.get('psswd'),
-                    integral_salarary=data.get('integral_salarary', False),
-                    salary=data.get('salary'),
+                    high_risk_pension=data.get("high_risk_pension", False),
+                    surname = cls.norm_str(data.get("surname")),
+                    second_surname = cls.norm_str(data.get("second_surname")),
+                    first_name = cls.norm_str(data.get("first_name")),
+                    middle_name = cls.norm_str(data.get("middle_name")),
+                    address=data.get("address"),
+                    email=email,
+                    phone=data.get("phone"),
+                    user=username,
+                    psswd=data.get("psswd"),
+                    integral_salarary=data.get("integral_salarary", False),
+                    salary=data.get("salary"),
                     role=role,
                     active=True,
-                    admision_date = data.get('admision_date') or timezone.localdate(),
+                    admision_date=data.get("admision_date") or timezone.localdate(),
                 )
 
                 License.discount_users(data)
@@ -255,52 +268,74 @@ class Employee(models.Model):
             # =========================================================
             employee_id = employee.id
 
-            employee_action = cls.objects.get(id=data['employee_action']) if data.get('employee_action') else employee
+            actor_employee = (
+                cls.objects.filter(id=actor_id_value).first() if actor_id_value else employee
+            ) or employee
 
             employee_data = model_to_dict(employee)
-            employee_action = model_to_dict(employee_action)
+            employee_action_data = model_to_dict(actor_employee)
 
             branch = employee.branch
-            action = 'created' if created else 'updated'
+            action = "created" if created else "updated"
 
-            # # 🔥 PAGO
-            # payment = {
-            #     "payment_method": 10,
-            #     "bank": data['bank_id'],
-            #     "account_type": data['account_type'],
-            #     "account_number": data['account_number'],
-            #     "employee_id": employee_id,
-            # }
-
-            # print(Payment.create_or_update_payment_employee(payment))
-
-            # 🔥 HISTORIAL
+            # 🔥 HISTORIAL (si lo activas, usa employee_action_data)
             # Movement_History.create_history(
-            #     employee_action=cls.clean_json(employee_action),
+            #     employee_action=cls.clean_json(employee_action_data),
             #     employee_data=cls.clean_json(employee_data),
             #     action=action,
-            #     branch=branch
+            #     branch=branch,
             # )
 
             result = True
-            message = "Empleado creado exitosamente" if created else "Empleado actualizado exitosamente"
+            message = (
+                "Empleado creado exitosamente"
+                if created
+                else "Empleado actualizado exitosamente"
+            )
 
         except cls.DoesNotExist:
             message = "El empleado no existe"
 
         except IntegrityError as inte:
-            print("IntegrityError:", inte)
-            if "email" in str(inte):
+            print("IntegrityError:", repr(inte), getattr(inte, "__cause__", None))
+            err_text = str(inte).lower()
+            if "email" in err_text:
                 message = "El correo electrónico ya está en uso por otro empleado"
+            elif "user" in err_text:
+                message = "El nombre de usuario ya está en uso por otro empleado"
+            elif "identification" in err_text:
+                message = "El número de identificación ya está en uso por otro empleado"
             else:
-                message = "El empleado ya se encuentra registrado"
+                message = f"El empleado ya se encuentra registrado ({inte})"
 
         except Exception as e:
-            print("❌ EXCEPCIÓN GENERAL:", e)
+            print("❌ EXCEPCIÓN GENERAL:", repr(e))
             message = f"Error: {str(e)}"
 
         return {
+            "result": result,
+            "message": message,
+            "employee_id": employee_id,
+        }
+
+    @classmethod
+    def login(cls, data):
+        result = False
+        message = None
+        try:
+            employee = cls.objects.get(
+                user=data.get('user').lower(),
+                psswd=data.get('psswd'),
+                branch_id__company__documentI=data.get('documentI')
+            )
+            print(employee)
+            result = True
+            message = "Successfully"
+        except cls.DoesNotExist:
+            result = False
+            message = "Usuario, contraseña o documento de empresa inválidos."
+
+        return {
             'result': result,
-            'message': message,
-            'employee_id': employee_id
+            'message': message
         }

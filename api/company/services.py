@@ -80,7 +80,6 @@ class CompanyProvisioningService:
 
             payload["token"] = dian_res["token"]
 
-            # 2. Persistencia atómica (si falla algo, rollback limpio, sin borrar a mano)
             with transaction.atomic():
                 company, created = Company.objects.update_or_create(
                     documentI=company_id,
@@ -126,14 +125,14 @@ class CompanyProvisioningService:
                     "cliente",
                 )
 
-                # supplier_raw = payload.get("supplier") or {}
-                # if isinstance(supplier_raw, str):
-                #     supplier_raw = json.loads(supplier_raw)
-                # cls._run_step(
-                #     Supplier.create_or_update_supplier,
-                #     {**supplier_raw, "company_id": pk_company},
-                #     "proveedor",
-                # )
+                supplier_raw = payload.get("supplier") or {}
+                if isinstance(supplier_raw, str):
+                    supplier_raw = json.loads(supplier_raw)
+                cls._run_step(
+                    Supplier.create_or_update_supplier,
+                    {**supplier_raw, "company_id": pk_company},
+                    "proveedor",
+                )
 
                 # # 3. Correo solo después del commit real
                 # if not payload.get("account_type", False):

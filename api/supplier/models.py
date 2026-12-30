@@ -16,3 +16,24 @@ class Supplier(models.Model):
 
     def __str__(self):
         return f"Suppier: {self.name.title()} - Company: {self.company.business_name.title()}"
+
+    @classmethod
+    def create_or_update_supplier(cls, data):
+        result = False
+        message = None
+        try:
+            supplier, created = cls.objects.update_or_create(
+                nit=data["nit"],
+                company_id=data["company_id"],
+                defaults={
+                    "name": data['name'],
+                    "address": data['address'] if 'address' in data else None,
+                    "email": data['email'] if 'email' in data else None,
+                    "phone": data['phone'] if 'phone' in data else None
+                }
+            )
+            message = f"Supplier {supplier.name.title()} {'created' if created else 'updated'} successfully in company '{supplier.company.business_name.title()}'."
+            result = True
+        except Exception as e:
+            message = str(e)
+        return {'result': result, 'message': message}
