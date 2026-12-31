@@ -10,6 +10,10 @@ from branch.models import Branch
 from vehicle.models import Vehicle, VehicleType
 
 
+@require_GET
+def Get_All_Vehicle_Type(request):
+    return JsonResponse(VehicleType.get_all_vehicle_type(), safe=False)
+
 def _parse_json_body(request):
     if not request.body:
         return {}

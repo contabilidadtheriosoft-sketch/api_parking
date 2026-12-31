@@ -46,6 +46,7 @@ INSTALLED_APPS = [
     'customer',
     'supplier',
     'parkingsession',
+    'cashclosure',
     'vehicle',
 ]
 

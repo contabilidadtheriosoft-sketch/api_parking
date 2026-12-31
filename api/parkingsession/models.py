@@ -137,6 +137,13 @@ class ParkingSession(models.Model):
         blank=True,
         related_name="sessions",
     )
+    cash_closure = models.ForeignKey(
+        "cashclosure.CashClosure",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="parking_sessions",
+    )
 
     session_type = models.CharField(
         max_length=20,
@@ -145,6 +152,12 @@ class ParkingSession(models.Model):
         db_index=True,
     )
     ticket_code = models.CharField(max_length=36, unique=True, editable=False)
+    shift_folio = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        db_index=True,
+        help_text="Consecutivo corto visible en el turno (ej: 1..999 -> 001..999).",
+    )
     plate = models.CharField(max_length=15, db_index=True)
     vehicle_type = models.CharField(
         max_length=20,
@@ -194,11 +207,28 @@ class ParkingSession(models.Model):
             models.Index(fields=["branch", "plate", "status"]),
             models.Index(fields=["branch", "session_type", "status"]),
             models.Index(fields=["branch", "entry_at"]),
+            models.Index(fields=["branch", "cash_closure", "shift_folio"]),
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["branch", "cash_closure", "shift_folio"],
+                condition=models.Q(
+                    cash_closure__isnull=False, shift_folio__isnull=False
+                ),
+                name="unique_shift_folio_per_closure",
+            )
         ]
         ordering = ["-entry_at"]
 
     def __str__(self):
-        return f"{self.ticket_code} - {self.plate} ({self.get_status_display()})"
+        folio = self.shift_folio_display or self.ticket_code
+        return f"{folio} ({self.ticket_code}) - {self.plate} ({self.get_status_display()})"
+
+    @property
+    def shift_folio_display(self):
+        if self.shift_folio is None:
+            return None
+        return str(self.shift_folio)
 
     @staticmethod
     def normalize_plate(plate: str) -> str:
@@ -226,6 +256,19 @@ class ParkingSession(models.Model):
         return self.duration_seconds // 60
 
     @classmethod
+    def _next_shift_folio(cls, branch, cash_closure) -> int | None:
+        if cash_closure is None:
+            return None
+        last_folio = (
+            cls.objects.filter(branch=branch, cash_closure=cash_closure)
+            .exclude(shift_folio__isnull=True)
+            .aggregate(max_folio=models.Max("shift_folio"))
+            .get("max_folio")
+        )
+        next_num = (last_folio or 0) + 1
+        return next_num
+
+    @classmethod
     def check_in_temporary(
         cls,
         branch,
@@ -235,6 +278,7 @@ class ParkingSession(models.Model):
         notes=None,
     ):
         from branch.models import Branch
+        from cashclosure.models import CashClosure, CashClosureStatus
 
         clean_plate = cls.normalize_plate(plate)
         if not clean_plate:
@@ -279,9 +323,18 @@ class ParkingSession(models.Model):
                     "session": None,
                 }
 
+            open_closure = (
+                CashClosure.objects.select_for_update()
+                .filter(branch=locked_branch, status=CashClosureStatus.OPEN)
+                .first()
+            )
+            next_folio = cls._next_shift_folio(locked_branch, open_closure)
+
             session = cls.objects.create(
                 branch=locked_branch,
                 vehicle=None,
+                cash_closure=open_closure,
+                shift_folio=next_folio,
                 session_type=ParkingSessionType.TEMPORARY,
                 plate=clean_plate,
                 vehicle_type=vehicle_type,
@@ -300,30 +353,77 @@ class ParkingSession(models.Model):
     @classmethod
     def check_out_temporary(
         cls,
-        ticket_code,
+        ticket_code=None,
+        shift_folio=None,
+        branch_id=None,
         employee=None,
         amount_paid=None,
-        fallback_grace_minutes=15,
+        fallback_grace_minutes=10,
         fallback_rate_per_hour=Decimal("3000.00"),
     ):
+        from cashclosure.models import CashClosure, CashClosureStatus
+
         clean_ticket = (ticket_code or "").strip().upper()
-        if not clean_ticket:
+        raw_folio = shift_folio
+
+        if raw_folio is None and clean_ticket and not clean_ticket.startswith("TK-"):
+            digits = clean_ticket.lstrip("0")
+            if clean_ticket.isdigit() or (digits and digits.isdigit()):
+                raw_folio = clean_ticket
+                clean_ticket = ""
+
+        if not clean_ticket and raw_folio in (None, ""):
             return {
                 "result": False,
-                "message": "Debe enviar ticket_code.",
+                "message": "Debe enviar shift_folio o ticket_code.",
                 "session": None,
             }
 
+        folio_num = None
+        if raw_folio not in (None, ""):
+            try:
+                folio_num = int(str(raw_folio).strip())
+                if folio_num <= 0:
+                    raise ValueError()
+            except (ValueError, TypeError):
+                return {
+                    "result": False,
+                    "message": "shift_folio inválido (use 1..999 o 001..999).",
+                    "session": None,
+                }
+
         with transaction.atomic():
-            session = (
-                cls.objects.select_for_update()
-                .filter(
-                    ticket_code=clean_ticket,
-                    session_type=ParkingSessionType.TEMPORARY,
-                    status=ParkingSessionStatus.OPEN,
-                )
-                .first()
+            base_qs = cls.objects.select_for_update().filter(
+                session_type=ParkingSessionType.TEMPORARY,
+                status=ParkingSessionStatus.OPEN,
             )
+
+            if clean_ticket:
+                session = base_qs.filter(ticket_code=clean_ticket).first()
+            else:
+                folio_qs = base_qs.filter(shift_folio=folio_num)
+                if branch_id is not None:
+                    folio_qs = folio_qs.filter(branch_id=branch_id)
+                    open_closure = CashClosure.objects.filter(
+                        branch_id=branch_id,
+                        status=CashClosureStatus.OPEN,
+                    ).first()
+                    if open_closure:
+                        open_folio_qs = folio_qs.filter(cash_closure=open_closure)
+                        if open_folio_qs.exists():
+                            folio_qs = open_folio_qs
+
+                matches = list(folio_qs.order_by("-entry_at")[:2])
+                if len(matches) > 1:
+                    return {
+                        "result": False,
+                        "message": (
+                            f"El folio {folio_num:03d} coincide con más de un ticket abierto; "
+                            "envíe ticket_code o branch_id."
+                        ),
+                        "session": None,
+                    }
+                session = matches[0] if matches else None
 
             if not session:
                 return {
@@ -397,17 +497,41 @@ class ParkingSession(models.Model):
     @classmethod
     def pay_session(
         cls,
-        ticket_code,
-        amount_paid,
+        ticket_code=None,
+        shift_folio=None,
+        branch_id=None,
+        amount_paid=None,
         employee=None,
     ):
+        from cashclosure.models import CashClosure, CashClosureStatus
+
         clean_ticket = (ticket_code or "").strip().upper()
-        if not clean_ticket:
+        raw_folio = shift_folio
+
+        if raw_folio is None and clean_ticket and not clean_ticket.startswith("TK-"):
+            if clean_ticket.isdigit():
+                raw_folio = clean_ticket
+                clean_ticket = ""
+
+        if not clean_ticket and raw_folio in (None, ""):
             return {
                 "result": False,
-                "message": "Debe enviar ticket_code.",
+                "message": "Debe enviar shift_folio o ticket_code.",
                 "session": None,
             }
+
+        folio_num = None
+        if raw_folio not in (None, ""):
+            try:
+                folio_num = int(str(raw_folio).strip())
+                if folio_num <= 0:
+                    raise ValueError()
+            except (ValueError, TypeError):
+                return {
+                    "result": False,
+                    "message": "shift_folio inválido (use 1..999).",
+                    "session": None,
+                }
 
         try:
             paid = cls._quantize_money(Decimal(str(amount_paid)))
@@ -426,11 +550,81 @@ class ParkingSession(models.Model):
             }
 
         with transaction.atomic():
-            session = (
-                cls.objects.select_for_update()
-                .filter(ticket_code=clean_ticket)
-                .first()
-            )
+            if clean_ticket:
+                session = (
+                    cls.objects.select_for_update()
+                    .filter(ticket_code=clean_ticket)
+                    .first()
+                )
+            else:
+                base_qs = cls.objects.select_for_update().filter(shift_folio=folio_num)
+                if branch_id is not None:
+                    base_qs = base_qs.filter(branch_id=branch_id)
+
+                open_closure = None
+                if branch_id is not None:
+                    open_closure = CashClosure.objects.filter(
+                        branch_id=branch_id,
+                        status=CashClosureStatus.OPEN,
+                    ).first()
+
+                session = None
+
+                # 1) Turno abierto + pendiente de pago (camino feliz)
+                if open_closure:
+                    matches = list(
+                        base_qs.filter(
+                            cash_closure=open_closure,
+                            status=ParkingSessionStatus.PENDING_PAYMENT,
+                        ).order_by("-entry_at")[:2]
+                    )
+                    if len(matches) == 1:
+                        session = matches[0]
+                    elif len(matches) > 1:
+                        return {
+                            "result": False,
+                            "message": (
+                                f"El folio {folio_num} tiene {len(matches)} tickets pendientes "
+                                "en el turno actual; envíe ticket_code."
+                            ),
+                            "session": None,
+                        }
+
+                # 2) Si no hubo match único en turno abierto, buscar pendientes en la sede/filtro
+                if session is None:
+                    pending_matches = list(
+                        base_qs.filter(
+                            status=ParkingSessionStatus.PENDING_PAYMENT
+                        ).order_by("-entry_at")[:2]
+                    )
+                    if len(pending_matches) == 1:
+                        session = pending_matches[0]
+                    elif len(pending_matches) > 1:
+                        return {
+                            "result": False,
+                            "message": (
+                                f"El folio {folio_num} coincide con más de un ticket pendiente; "
+                                "envíe ticket_code o branch_id."
+                            ),
+                            "session": None,
+                        }
+
+                # 3) Fallback (ej. ticket ya pagado o en gracia para devolver estado claro)
+                if session is None:
+                    fallback_qs = base_qs
+                    if open_closure and base_qs.filter(cash_closure=open_closure).exists():
+                        fallback_qs = base_qs.filter(cash_closure=open_closure)
+                    fb_matches = list(fallback_qs.order_by("-entry_at")[:2])
+                    if len(fb_matches) > 1:
+                        return {
+                            "result": False,
+                            "message": (
+                                f"El folio {folio_num} coincide con más de un ticket; "
+                                "envíe ticket_code o branch_id."
+                            ),
+                            "session": None,
+                        }
+                    session = fb_matches[0] if fb_matches else None
 
             if not session:
                 return {

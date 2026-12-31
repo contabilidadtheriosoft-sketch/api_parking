@@ -2,7 +2,6 @@ import json
 from decimal import Decimal, InvalidOperation
 
 from django.http import JsonResponse
-from django.shortcuts import get_object_or_404
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST
 
@@ -39,6 +38,8 @@ def _serialize_session(session: ParkingSession) -> dict:
         "amount_due": str(session.amount_due),
         "amount_paid": str(session.amount_paid),
         "notes": session.notes,
+        "shift_folio": session.shift_folio,
+        "shift_folio_display": session.shift_folio_display,
     }
 
 
@@ -138,9 +139,14 @@ def check_in_temporary_view(request):
             status=404,
         )
 
-    employee = (
-        get_object_or_404(Employee, pk=employee_id) if employee_id is not None else None
-    )
+    employee = None
+    if employee_id is not None:
+        employee = Employee.objects.filter(pk=employee_id).first()
+        if not employee:
+            return JsonResponse(
+                {"result": False, "message": f"No existe el empleado con id={employee_id}."},
+                status=404,
+            )
 
     res = ParkingSession.check_in_temporary(
         branch=branch,
@@ -169,16 +175,24 @@ def check_out_temporary_view(request):
         )
 
     ticket_code = data.get("ticket_code")
-    if not ticket_code:
+    shift_folio = data.get("shift_folio")
+    branch_id = data.get("branch_id")
+
+    if not ticket_code and shift_folio in (None, ""):
         return JsonResponse(
-            {"result": False, "message": "ticket_code es obligatorio."},
+            {"result": False, "message": "shift_folio o ticket_code es obligatorio."},
             status=400,
         )
 
     employee_id = data.get("employee_id")
-    employee = (
-        get_object_or_404(Employee, pk=employee_id) if employee_id is not None else None
-    )
+    employee = None
+    if employee_id is not None:
+        employee = Employee.objects.filter(pk=employee_id).first()
+        if not employee:
+            return JsonResponse(
+                {"result": False, "message": f"No existe el empleado con id={employee_id}."},
+                status=404,
+            )
 
     amount_paid = None
     if "amount_paid" in data and data["amount_paid"] is not None:
@@ -192,17 +206,26 @@ def check_out_temporary_view(request):
 
     res = ParkingSession.check_out_temporary(
         ticket_code=ticket_code,
+        shift_folio=shift_folio,
+        branch_id=branch_id,
         employee=employee,
         amount_paid=amount_paid,
     )
 
-    status_code = 200 if res.get("result") else 404
+    if res.get("result"):
+        status_code = 200
+    elif "más de un ticket" in (res.get("message") or ""):
+        status_code = 409
+    else:
+        status_code = 404
+
     payload = dict(res)
     session = payload.pop("session", None)
     payload["session"] = _serialize_session(session) if session else None
     payload["amount_due"] = str(payload["amount_due"]) if "amount_due" in payload else None
     payload["amount_paid"] = str(payload["amount_paid"]) if "amount_paid" in payload else None
     return JsonResponse(payload, status=status_code)
+
 
 @csrf_exempt
 @require_POST
@@ -216,26 +239,44 @@ def pay_session_view(request):
         )
 
     ticket_code = data.get("ticket_code")
+    shift_folio = data.get("shift_folio")
+    branch_id = data.get("branch_id")
     amount_paid = data.get("amount_paid")
     employee_id = data.get("employee_id")
 
-    if not ticket_code or amount_paid is None:
+    if (not ticket_code and shift_folio in (None, "")) or amount_paid is None:
         return JsonResponse(
-            {"result": False, "message": "ticket_code y amount_paid son obligatorios."},
+            {
+                "result": False,
+                "message": "shift_folio (o ticket_code) y amount_paid son obligatorios.",
+            },
             status=400,
         )
 
-    employee = (
-        get_object_or_404(Employee, pk=employee_id) if employee_id is not None else None
-    )
+    employee = None
+    if employee_id is not None:
+        employee = Employee.objects.filter(pk=employee_id).first()
+        if not employee:
+            return JsonResponse(
+                {"result": False, "message": f"No existe el empleado con id={employee_id}."},
+                status=404,
+            )
 
     res = ParkingSession.pay_session(
         ticket_code=ticket_code,
+        shift_folio=shift_folio,
+        branch_id=branch_id,
         amount_paid=amount_paid,
         employee=employee,
     )
 
-    status_code = 200 if res.get("result") else 400
+    if res.get("result"):
+        status_code = 200
+    elif not res.get("session"):
+        status_code = 409 if "más de un ticket" in (res.get("message") or "") else 404
+    else:
+        status_code = 400
+
     payload = dict(res)
     session = payload.pop("session", None)
     payload["session"] = _serialize_session(session) if session else None
@@ -245,5 +286,3 @@ def pay_session_view(request):
             payload[key] = str(payload[key])
 
     return JsonResponse(payload, status=status_code)
-
-

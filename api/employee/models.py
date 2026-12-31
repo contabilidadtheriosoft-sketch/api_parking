@@ -320,15 +320,25 @@ class Employee(models.Model):
 
     @classmethod
     def login(cls, data):
+        from branch.models import Branch, License
         result = False
         message = None
+        values = {}
         try:
             employee = cls.objects.get(
                 user=data.get('user').lower(),
                 psswd=data.get('psswd'),
                 branch_id__company__documentI=data.get('documentI')
             )
-            print(employee)
+            values['employee'] = model_to_dict(employee)
+            values['branch'] = model_to_dict(Branch.objects.get(id = employee.branch_id))
+            values['list_branch'] = [
+                {
+                    "id": i.id,
+                    "business_name": i.business_name,
+                }
+                for i in Branch.objects.filter(company__documentI=data.get('documentI'))
+            ]
             result = True
             message = "Successfully"
         except cls.DoesNotExist:
@@ -337,5 +347,6 @@ class Employee(models.Model):
 
         return {
             'result': result,
-            'message': message
+            'message': message,
+            'data':values
         }

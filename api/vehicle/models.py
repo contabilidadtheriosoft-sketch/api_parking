@@ -1,3 +1,4 @@
+from django.forms.models import model_to_dict
 from django.db import models
 
 
@@ -11,6 +12,12 @@ class VehicleType(models.TextChoices):
     TRUCK = "truck", "Camión / Turbo"
     OTHER = "other", "Otro (perol, caja, etc.)"
 
+    @classmethod
+    def get_all_vehicle_type(cls):
+        return [
+            {"value": value, "label": str(label)}
+            for value, label in cls.choices
+        ]
 
 class Vehicle(models.Model):
     branch = models.ForeignKey(

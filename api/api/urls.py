@@ -9,6 +9,7 @@ urlpatterns = [
     path("vehicle/", include("vehicle.urls")),
     path("parkingsession/", include("parkingsession.urls")),
     path("employee/", include("employee.urls")),
+    path("cashclosure/", include("cashclosure.urls")),
 ]
 
 if settings.DEBUG:
