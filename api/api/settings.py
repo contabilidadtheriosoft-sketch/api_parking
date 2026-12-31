@@ -48,6 +48,7 @@ INSTALLED_APPS = [
     'parkingsession',
     'cashclosure',
     'vehicle',
+    'invoice',
 ]
 
 MIDDLEWARE = [
